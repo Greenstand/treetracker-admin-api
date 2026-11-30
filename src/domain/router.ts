@@ -105,6 +105,10 @@ export function createDomainRouter(service: AdminDomainService) {
     }),
   );
   router.get(
+    '/dashboard/project-coverage',
+    route((req) => service.projectCoverage(req, req.query)),
+  );
+  router.get(
     '/dashboard',
     route((req) => service.dashboard(req, req.query)),
   );

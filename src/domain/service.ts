@@ -682,15 +682,39 @@ export class AdminDomainService {
         AND (o.id::text=s.organization_id OR o.entity_id::text=s.organization_id) WHERE $1::uuid IS NULL OR o.id=$1) AS sessions`,
       [scope],
     );
-    const activity = await this.pool.query(
-      `SELECT c.id,c.tree_id,c.created_at,
+    const recent = await this.pool.query(
+      `SELECT s.id,s.start_time,s.created_at AS uploaded_at,p.name AS project_name,
+      o.org_name AS organization_name,
       nullif(trim(concat_ws(' ',g.first_name,g.last_name)),'') AS grower_name
-      FROM treetracker.capture c LEFT JOIN treetracker.grower_account g ON g.id=c.grower_account_id
-      WHERE c.status='active' AND ($1::uuid IS NULL OR c.planting_organization_id=$1)
-      ORDER BY c.created_at DESC,c.id DESC LIMIT 6`,
+      FROM field_data.session s
+      LEFT JOIN stakeholder.stakeholder o ON lower(o.type)='organization'
+        AND (o.id::text=s.organization_id OR o.entity_id::text=s.organization_id)
+      LEFT JOIN stakeholder.project p ON p.id=s.project_id AND p.organization_id=o.id
+      LEFT JOIN field_data.wallet_registration w ON w.id=s.originating_wallet_registration_id
+      LEFT JOIN treetracker.grower_account g ON g.id=w.grower_account_id
+      WHERE ($1::uuid IS NULL OR o.id=$1)
+      ORDER BY s.start_time DESC NULLS LAST,s.created_at DESC,s.id DESC LIMIT 6`,
       [scope],
     );
-    return { ...result.rows[0], activity: activity.rows };
+    return { ...result.rows[0], recentSessions: recent.rows };
+  }
+  async projectCoverage(request: KeycloakRequest, query: Query) {
+    const scope = await this.organization(request, query.organizationId, true);
+    const result = await this.pool.query(
+      `SELECT p.id,p.name,p.code,p.status,
+      coverage.session_count,public.ST_AsGeoJSON(public.ST_SimplifyPreserveTopology(coverage.geom,0.00001),6)::json AS geometry
+      FROM stakeholder.project p
+      LEFT JOIN LATERAL (
+        SELECT count(DISTINCT s.id)::int AS session_count,
+          public.ST_Union(public.ST_CollectionExtract(public.ST_MakeValid(seg.convex_hull),3)) AS geom
+        FROM field_data.session s
+        LEFT JOIN field_data.session_segment seg ON seg.session_id=s.id
+        WHERE s.project_id=p.id AND (s.organization_id=p.organization_id::text OR s.organization_id=(SELECT entity_id::text FROM stakeholder.stakeholder WHERE id=p.organization_id))
+      ) coverage ON true
+      WHERE p.organization_id=$1 AND p.status<>'archived' ORDER BY p.name,p.id`,
+      [scope],
+    );
+    return { rows: result.rows, source: 'recorded_session_coverage' };
   }
   version(body: Query) {
     if (!Object.prototype.hasOwnProperty.call(body, 'updated_at')) {
