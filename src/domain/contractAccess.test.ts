@@ -107,7 +107,7 @@ it('retains platform access without requiring Stripe', async () => {
   expect(query).not.toHaveBeenCalled();
 });
 
-it('blocks every contract and agreement route before reads or writes for Root', async () => {
+it('blocks retained local contract reads for Root while writes are authorized by the owner', async () => {
   const express = require('express'),
     http = require('supertest');
   const { createDomainRouter } = require('./router');
@@ -130,16 +130,7 @@ it('blocks every contract and agreement route before reads or writes for Root', 
   );
   for (const [method, path] of [
     ['get', '/contracts'],
-    ['post', '/contracts'],
-    ['patch', '/contracts/' + id],
     ['get', '/contracts/' + id + '/documents'],
-    ['get', '/contracts/' + id + '/history'],
-    ['get', '/contract-options'],
-    ['get', '/agreements'],
-    ['post', '/agreements'],
-    ['patch', '/agreements/' + id],
-    ['get', '/agreements/' + id + '/history'],
-    ['get', '/agreement-options'],
   ]) {
     const result = await http(app)[method](path);
     expect(result.status).toBe(403);

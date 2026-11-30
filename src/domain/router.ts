@@ -79,8 +79,10 @@ export function createDomainRouter(service: AdminDomainService) {
   );
   router.use((req: KeycloakRequest, _res: Response, next: NextFunction) => {
     if (
-      !/^\/(?:contracts|agreements|contract-options|agreement-options)(?:\/|$)/.test(
-        req.path,
+      !(
+        ['GET', 'HEAD'].includes(req.method) &&
+        (req.path === '/contracts' ||
+          /^\/contracts\/[^/]+\/documents$/.test(req.path))
       )
     )
       return next();
