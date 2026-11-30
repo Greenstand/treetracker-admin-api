@@ -1,4 +1,9 @@
 import {
+  dashboardUsage,
+  projectProgress,
+  owedPayments,
+} from './dashboardInsights';
+import {
   agreements,
   agreementOptions,
   saveAgreement,
@@ -103,6 +108,18 @@ export function createDomainRouter(service: AdminDomainService) {
         permissions: await service.permissions(req, organizationId),
       };
     }),
+  );
+  router.get(
+    '/dashboard/usage',
+    route((req) => dashboardUsage(service, req, req.query)),
+  );
+  router.get(
+    '/dashboard/project-progress',
+    route((req) => projectProgress(service, req, req.query)),
+  );
+  router.get(
+    '/dashboard/owed-payments',
+    route((req) => owedPayments(service, req, req.query)),
   );
   router.get(
     '/dashboard/project-coverage',

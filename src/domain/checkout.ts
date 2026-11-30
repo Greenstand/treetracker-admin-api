@@ -286,8 +286,10 @@ export async function contractAccess(
   service: AdminDomainService,
   request: KeycloakRequest,
   query: Record<string, unknown>,
+  platformBypass = true,
 ) {
   if (
+    platformBypass &&
     request.user?.policy.policies.some(
       (role) => role.name === 'greenstand-admin',
     )

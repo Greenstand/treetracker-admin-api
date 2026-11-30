@@ -682,21 +682,31 @@ export class AdminDomainService {
         AND (o.id::text=s.organization_id OR o.entity_id::text=s.organization_id) WHERE $1::uuid IS NULL OR o.id=$1) AS sessions`,
       [scope],
     );
-    const recent = await this.pool.query(
-      `SELECT s.id,s.start_time,s.created_at AS uploaded_at,p.name AS project_name,
-      o.org_name AS organization_name,
-      nullif(trim(concat_ws(' ',g.first_name,g.last_name)),'') AS grower_name
+    const pending = await this.pool.query(
+      `WITH review AS (
+      SELECT s.id,s.start_time,s.created_at AS uploaded_at,s.project_id,o.id AS organization_id,
+        o.org_name AS organization_name,s.originating_wallet_registration_id,count(r.id)::int AS pending_captures
       FROM field_data.session s
-      LEFT JOIN stakeholder.stakeholder o ON lower(o.type)='organization'
-        AND (o.id::text=s.organization_id OR o.entity_id::text=s.organization_id)
-      LEFT JOIN stakeholder.project p ON p.id=s.project_id AND p.organization_id=o.id
-      LEFT JOIN field_data.wallet_registration w ON w.id=s.originating_wallet_registration_id
-      LEFT JOIN treetracker.grower_account g ON g.id=w.grower_account_id
+      JOIN stakeholder.stakeholder o ON lower(o.type)='organization' AND (o.id::text=s.organization_id OR o.entity_id::text=s.organization_id)
+      JOIN field_data.raw_capture r ON r.session_id=s.id AND r.status='unprocessed'
       WHERE ($1::uuid IS NULL OR o.id=$1)
-      ORDER BY s.start_time DESC NULLS LAST,s.created_at DESC,s.id DESC LIMIT 6`,
+        AND NOT EXISTS(SELECT 1 FROM treetracker.capture c WHERE c.id=r.id)
+      GROUP BY s.id,o.id,o.org_name
+    ) SELECT review.*,p.name AS project_name,
+      nullif(trim(concat_ws(' ',g.first_name,g.last_name)),'') AS grower_name,
+      count(*) OVER()::int AS total_sessions,sum(pending_captures) OVER()::text AS total_pending_captures
+      FROM review LEFT JOIN stakeholder.project p ON p.id=review.project_id AND p.organization_id=review.organization_id
+      LEFT JOIN field_data.wallet_registration w ON w.id=review.originating_wallet_registration_id
+      LEFT JOIN treetracker.grower_account g ON g.id=w.grower_account_id
+      ORDER BY review.uploaded_at ASC,review.id LIMIT 6`,
       [scope],
     );
-    return { ...result.rows[0], recentSessions: recent.rows };
+    return {
+      ...result.rows[0],
+      awaitingReview: pending.rows,
+      awaitingReviewCount: pending.rows[0]?.total_sessions ?? 0,
+      pendingCaptureCount: pending.rows[0]?.total_pending_captures ?? '0',
+    };
   }
   async projectCoverage(request: KeycloakRequest, query: Query) {
     const scope = await this.organization(request, query.organizationId, true);

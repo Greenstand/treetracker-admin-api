@@ -33,9 +33,15 @@ it('requires an organization for a platform map rather than returning every proj
   ).rejects.toMatchObject({ statusCode: 400 });
   expect(query).not.toHaveBeenCalled();
 });
-it('returns recent sessions separately from capture activity', async () => {
+it('returns the awaiting-review queue and backlog counts', async () => {
   const sessions = [
-    { id: org, grower_name: 'Fixture grower', project_name: 'Fixture project' },
+    {
+      id: org,
+      grower_name: 'Fixture grower',
+      project_name: 'Fixture project',
+      total_sessions: 1,
+      total_pending_captures: '12',
+    },
   ];
   const query = jest
     .fn()
@@ -44,6 +50,11 @@ it('returns recent sessions separately from capture activity', async () => {
   const s = new AdminDomainService({ query } as unknown as Pool);
   jest.spyOn(s, 'organization').mockResolvedValue(org);
   const result = await s.dashboard(req, {});
-  expect(result).toEqual({ projects: '1', recentSessions: sessions });
+  expect(result).toEqual({
+    projects: '1',
+    awaitingReview: sessions,
+    awaitingReviewCount: 1,
+    pendingCaptureCount: '12',
+  });
   expect(query.mock.calls[1][1]).toEqual([org]);
 });
