@@ -91,11 +91,12 @@ export async function verificationQueue(
     `SELECT r.id,r.reference_id,r.image_url,r.lat,r.lon,r.gps_accuracy,r.note,r.extra_attributes,r.captured_at,r.status,r.rejection_reason,
     r.updated_at::text AS updated_at,r.session_id,s.project_id,o.id AS organization_id,o.org_name AS organization_name,
     nullif(trim(concat_ws(' ',g.first_name,g.last_name)),'') AS grower_name,g.id AS grower_account_id,s.device_configuration_id,
-    c.id AS processed_capture_id,c.tree_id,(r.status='unprocessed' AND c.id IS NULL) AS can_review,
-    (r.status='unprocessed' AND c.id IS NULL AND g.id IS NOT NULL AND s.device_configuration_id IS NOT NULL
+    c.id AS processed_capture_id,c.tree_id,(r.status='unprocessed' AND c.id IS NULL AND (s.project_id IS NULL OR p.id IS NOT NULL)) AS can_review,
+    (r.status='unprocessed' AND c.id IS NULL AND (s.project_id IS NULL OR p.id IS NOT NULL) AND g.id IS NOT NULL AND s.device_configuration_id IS NOT NULL
       AND r.lat BETWEEN -90 AND 90 AND r.lon BETWEEN -180 AND 180 AND (r.gps_accuracy IS NULL OR r.gps_accuracy BETWEEN 0 AND 32767)) AS can_approve
     FROM field_data.raw_capture r JOIN field_data.session s ON s.id=r.session_id
     JOIN stakeholder.stakeholder o ON lower(o.type)='organization' AND (s.organization_id=o.id::text OR s.organization_id=o.entity_id::text)
+    LEFT JOIN stakeholder.project p ON p.id=s.project_id AND p.organization_id=o.id
     LEFT JOIN field_data.wallet_registration w ON w.id=s.originating_wallet_registration_id
     LEFT JOIN treetracker.grower_account g ON g.id=w.grower_account_id
     LEFT JOIN treetracker.capture c ON c.id=r.id
@@ -151,10 +152,11 @@ export async function verifyCaptures(
     const rows = await c.query(
       `SELECT r.*,r.updated_at::text AS version,
       (r.updated_at IS NOT DISTINCT FROM wanted.updated_at) AS version_matches,
-      s.device_configuration_id,s.project_id,w.grower_account_id,o.id AS organization_id
+      s.device_configuration_id,s.project_id,p.organization_id AS project_organization_id,w.grower_account_id,o.id AS organization_id
       FROM jsonb_to_recordset($1::jsonb) AS wanted(id uuid,updated_at timestamptz)
       JOIN field_data.raw_capture r ON r.id=wanted.id JOIN field_data.session s ON s.id=r.session_id
       JOIN stakeholder.stakeholder o ON lower(o.type)='organization' AND (s.organization_id=o.id::text OR s.organization_id=o.entity_id::text)
+      LEFT JOIN stakeholder.project p ON p.id=s.project_id
       LEFT JOIN field_data.wallet_registration w ON w.id=s.originating_wallet_registration_id
       WHERE ($2::uuid IS NULL OR o.id=$2) ORDER BY r.id FOR UPDATE OF r`,
       [JSON.stringify(input.captures), scope],
@@ -172,6 +174,16 @@ export async function verifyCaptures(
       throw new DomainError(
         409,
         'A selected capture was already reviewed or changed. Refresh the queue.',
+      );
+    if (
+      rows.rows.some(
+        (row) =>
+          row.project_id && row.project_organization_id !== row.organization_id,
+      )
+    )
+      throw new DomainError(
+        409,
+        'The session project and organization allocation disagree. A Greenstand administrator must reconcile the allocation before verification',
       );
     const ids = rows.rows.map((row) => row.id);
     if (

@@ -14,7 +14,7 @@ export async function growerTransfers(
 ) {
   platform(request);
   const r = await service.pool.query(
-    `SELECT h.id,h.previous_organization_id,h.new_organization_id,h.administrator_id,h.administrator_name,h.reason,h.created_at,h.closed_project_ids,
+    `SELECT h.id,h.previous_organization_id,h.new_organization_id,h.administrator_id,h.administrator_name,h.reason,h.created_at,h.closed_project_ids,h.operation,
     CASE WHEN jsonb_typeof(h.capture_allocation)='object' THEN jsonb_build_object(
       'project_id',h.capture_allocation->'project_id',
       'session_count',jsonb_array_length(h.capture_allocation->'sessions'),
@@ -52,7 +52,12 @@ export async function transferGrower(
       400,
       'Confirm capture allocation before choosing a project',
     );
-  const reason = text(body.reason, 'Transfer reason', true, 1000),
+  if (allocate && !project)
+    throw new DomainError(
+      400,
+      'Choose a project before confirming capture allocation',
+    );
+  const reason = text(body.reason, 'Membership / allocation reason', true, 1000),
     version = service.version(body);
   const hash = createHash('sha256')
     .update(
@@ -99,8 +104,6 @@ export async function transferGrower(
     if (!locked.rowCount)
       throw new DomainError(404, 'Grower account not found');
     const old = locked.rows[0].organization_id;
-    if (old === target && !allocate)
-      throw new DomainError(409, 'Grower already belongs to this organization');
     if (
       !(
         await c.query(
@@ -111,20 +114,20 @@ export async function transferGrower(
     )
       throw new DomainError(400, 'Choose an active organization');
     const updated = await c.query(
-      'UPDATE treetracker.grower_account SET organization_id=$2,updated_at=clock_timestamp() WHERE id=$1 AND updated_at IS NOT DISTINCT FROM $3::timestamptz',
-      [grower, target, version],
+      'UPDATE treetracker.grower_account SET updated_at=clock_timestamp() WHERE id=$1 AND updated_at IS NOT DISTINCT FROM $2::timestamptz',
+      [grower, version],
     );
     if (!updated.rowCount)
-      throw new DomainError(409, 'Grower changed. Refresh before moving them.');
-    if (old && old !== target)
-      await c.query(
-        "UPDATE treetracker.grower_account_org SET status='deleted',updated_at=clock_timestamp() WHERE grower_account_id=$1 AND organization_id=$2 AND status='active'",
-        [grower, old],
-      );
+      throw new DomainError(409, 'Grower changed. Refresh before changing memberships or allocation.');
     const links = await c.query(
-      'SELECT id FROM treetracker.grower_account_org WHERE grower_account_id=$1 AND organization_id=$2 FOR UPDATE',
+      'SELECT id,status FROM treetracker.grower_account_org WHERE grower_account_id=$1 AND organization_id=$2 FOR UPDATE',
       [grower, target],
     );
+    if (links.rows.some((link) => link.status === 'active') && !allocate)
+      throw new DomainError(
+        409,
+        'Grower already has an active membership in this organization',
+      );
     if (links.rowCount)
       await c.query(
         "UPDATE treetracker.grower_account_org SET status='active',updated_at=clock_timestamp() WHERE grower_account_id=$1 AND organization_id=$2",
@@ -135,14 +138,10 @@ export async function transferGrower(
         'INSERT INTO treetracker.grower_account_org(grower_account_id,organization_id) VALUES($1,$2)',
         [grower, target],
       );
-    const closed =
-      old && old !== target
-        ? await c.query(
-            `UPDATE stakeholder.project_grower pg SET left_at=clock_timestamp() FROM stakeholder.project p
-      WHERE pg.project_id=p.id AND pg.grower_account_id=$1 AND pg.left_at IS NULL AND p.organization_id=$2 RETURNING pg.project_id,pg.joined_at::text AS joined_at`,
-            [grower, old],
-          )
-        : { rows: [] };
+    // Adding an affiliation never ends another organization or project membership.
+    const closed: { rows: { project_id: string; joined_at: string }[] } = {
+      rows: [],
+    };
     const captureAllocation = allocate
       ? await allocateUnassigned(
           c,
@@ -154,7 +153,7 @@ export async function transferGrower(
         )
       : null;
     if (
-      old === target &&
+      allocate &&
       !captureAllocation?.sessions.length &&
       !captureAllocation?.captures.length
     )
@@ -164,8 +163,8 @@ export async function transferGrower(
       );
     const auditId = randomUUID();
     await c.query(
-      `INSERT INTO treetracker.grower_organization_transfer(id,request_id,request_hash,grower_account_id,previous_organization_id,new_organization_id,administrator_id,administrator_name,reason,closed_project_ids,capture_allocation)
-      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11)`,
+      `INSERT INTO treetracker.grower_organization_transfer(id,request_id,request_hash,grower_account_id,previous_organization_id,new_organization_id,administrator_id,administrator_name,reason,closed_project_ids,capture_allocation,operation)
+      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12)`,
       [
         auditId,
         requestId,
@@ -178,26 +177,9 @@ export async function transferGrower(
         reason,
         JSON.stringify(closed.rows.map((x) => x.project_id)),
         JSON.stringify(captureAllocation),
+        allocate ? 'allocation_correction' : 'membership_add',
       ],
     );
-    for (const membership of closed.rows) {
-      await c.query(
-        `INSERT INTO stakeholder.project_grower_event(id,request_id,request_hash,project_id,grower_account_id,organization_id,action,actor_id,actor_name,reason,previous_joined_at,source)
-        VALUES($1,$2,$3,$4,$5,$6,'remove',$7,$8,$9,$10,'organization_transfer')`,
-        [
-          randomUUID(),
-          requestId,
-          hash,
-          membership.project_id,
-          grower,
-          old,
-          actor,
-          request.user?.userName || request.user?.email || actor,
-          reason,
-          membership.joined_at,
-        ],
-      );
-    }
     await c.query('COMMIT');
     return {
       id: auditId,

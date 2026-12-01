@@ -31,7 +31,7 @@ export async function allocationSnapshot(
   const captures = await db.query(
     `SELECT c.id,c.planting_organization_id FROM treetracker.capture c
     WHERE c.grower_account_id=$1 AND ($3::boolean OR c.planting_organization_id IS NULL) AND c.tree_id IS NULL AND c.token_id IS NULL
-      AND (c.session_id=ANY($2::uuid[]) OR c.session_id IS NULL)
+      AND c.session_id=ANY($2::uuid[])
     ORDER BY c.id LIMIT 50001${lock ? ' FOR UPDATE OF c' : ''}`,
     [grower, ids, includeExisting],
   );

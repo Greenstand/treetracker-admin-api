@@ -15,6 +15,7 @@ export async function subscriptionUsage(
     UNION SELECT c.id FROM treetracker.capture c WHERE c.planting_organization_id=$1 AND c.status='active'
   ), managed_growers AS (
     SELECT g.id FROM treetracker.grower_account g WHERE g.organization_id=$1
+    UNION SELECT g.id FROM treetracker.grower_account g JOIN treetracker.grower_account_org member ON member.grower_account_id=g.id WHERE member.organization_id=$1 AND member.status='active'
     UNION SELECT g.id FROM stakeholder.project_grower pg JOIN stakeholder.project p ON p.id=pg.project_id
       JOIN treetracker.grower_account g ON g.id=pg.grower_account_id WHERE p.organization_id=$1 AND pg.left_at IS NULL
     UNION SELECT g.id FROM owned_sessions s JOIN field_data.wallet_registration w ON w.id=s.originating_wallet_registration_id

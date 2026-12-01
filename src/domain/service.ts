@@ -263,12 +263,13 @@ export class AdminDomainService {
       SELECT g.id,g.first_name,g.last_name,g.phone,g.email,g.image_url,g.status,
         row_number() OVER (ORDER BY ${sort} ${direction} NULLS LAST,g.id) AS sort_position,
         COALESCE(g.first_registration_at,g.created_at) AS registered_at,o.org_name AS organization_name,
-        CASE WHEN $1::uuid IS NULL THEN NULL WHEN g.organization_id=$1 THEN 'Primary membership'
+        CASE WHEN $1::uuid IS NULL THEN NULL WHEN EXISTS(SELECT 1 FROM treetracker.grower_account_org member WHERE member.grower_account_id=g.id AND member.organization_id=$1 AND member.status='active') THEN 'Organization membership' WHEN g.organization_id=$1 THEN 'Legacy primary association'
           WHEN EXISTS(SELECT 1 FROM stakeholder.project_grower a JOIN stakeholder.project ap ON ap.id=a.project_id
             WHERE a.grower_account_id=g.id AND ap.organization_id=$1 AND a.left_at IS NULL) THEN 'Project assignment'
           ELSE 'Session link' END AS association
-      FROM treetracker.grower_account g LEFT JOIN stakeholder.stakeholder o ON o.id=g.organization_id
+      FROM treetracker.grower_account g LEFT JOIN stakeholder.stakeholder o ON o.id=COALESCE($1::uuid,g.organization_id)
       WHERE ($1::uuid IS NULL OR g.organization_id=$1
+        OR EXISTS(SELECT 1 FROM treetracker.grower_account_org member WHERE member.grower_account_id=g.id AND member.organization_id=$1 AND member.status='active')
         OR EXISTS(SELECT 1 FROM stakeholder.project_grower pg JOIN stakeholder.project p ON p.id=pg.project_id
           WHERE pg.grower_account_id=g.id AND p.organization_id=$1 AND pg.left_at IS NULL)
         OR EXISTS(SELECT 1 FROM field_data.wallet_registration w JOIN field_data.session s ON s.originating_wallet_registration_id=w.id
@@ -300,9 +301,12 @@ export class AdminDomainService {
     const account = await this.pool.query(
       `SELECT g.id,g.first_name,g.last_name,g.email,g.phone,g.wallet,
       g.image_url,g.image_rotation,g.status,g.about,g.first_registration_at,g.created_at,g.updated_at::text AS updated_at,g.organization_id,g.lat,g.lon,
-      o.org_name AS organization_name
-      FROM treetracker.grower_account g LEFT JOIN stakeholder.stakeholder o ON o.id=g.organization_id
+      o.org_name AS organization_name,
+      COALESCE((SELECT jsonb_agg(jsonb_build_object('id',org.id,'name',org.org_name) ORDER BY org.org_name) FROM stakeholder.stakeholder org
+        WHERE ($2::uuid IS NULL OR org.id=$2) AND (org.id=g.organization_id OR EXISTS(SELECT 1 FROM treetracker.grower_account_org member WHERE member.grower_account_id=g.id AND member.organization_id=org.id AND member.status='active'))),'[]'::jsonb) AS organizations
+      FROM treetracker.grower_account g LEFT JOIN stakeholder.stakeholder o ON o.id=COALESCE($2::uuid,g.organization_id)
       WHERE g.id=$1 AND ($2::uuid IS NULL OR g.organization_id=$2
+        OR EXISTS(SELECT 1 FROM treetracker.grower_account_org member WHERE member.grower_account_id=g.id AND member.organization_id=$2 AND member.status='active')
         OR EXISTS(SELECT 1 FROM stakeholder.project_grower pg JOIN stakeholder.project p ON p.id=pg.project_id
           WHERE pg.grower_account_id=g.id AND p.organization_id=$2 AND pg.left_at IS NULL)
         OR EXISTS(SELECT 1 FROM field_data.wallet_registration w JOIN field_data.session s ON s.originating_wallet_registration_id=w.id
@@ -676,7 +680,7 @@ export class AdminDomainService {
     const result = await this.pool.query(
       `SELECT
       (SELECT count(*) FROM stakeholder.project WHERE $1::uuid IS NULL OR organization_id=$1) AS projects,
-      (SELECT count(*) FROM treetracker.grower_account WHERE $1::uuid IS NULL OR organization_id=$1) AS growers,
+      (SELECT count(*) FROM treetracker.grower_account g WHERE $1::uuid IS NULL OR g.organization_id=$1 OR EXISTS(SELECT 1 FROM treetracker.grower_account_org member WHERE member.grower_account_id=g.id AND member.organization_id=$1 AND member.status='active')) AS growers,
       (SELECT count(*) FROM treetracker.capture WHERE status='active' AND ($1::uuid IS NULL OR planting_organization_id=$1)) AS captures,
       (SELECT count(*) FROM field_data.session s JOIN stakeholder.stakeholder o ON lower(o.type)='organization'
         AND (o.id::text=s.organization_id OR o.entity_id::text=s.organization_id) WHERE $1::uuid IS NULL OR o.id=$1) AS sessions`,
