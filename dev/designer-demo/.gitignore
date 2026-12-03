@@ -1,0 +1,6 @@
+.env
+.cache/
+sources/
+secrets/*
+!secrets/.gitkeep
+release-*.json

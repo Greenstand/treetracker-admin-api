@@ -1,0 +1,98 @@
+name: ${COMPOSE_PROJECT_NAME:-treetracker-designer-demo}
+x-common: &common
+  restart: unless-stopped
+  init: true
+  logging:
+    driver: json-file
+    options:
+      max-size: '10m'
+      max-file: '3'
+services:
+  api:
+    <<: *common
+    image: treetracker-demo-api:${RELEASE_TAG:?Set a release tag}
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    environment:
+      NODE_ENV: production
+      KEYCLOAK_URL: ${KEYCLOAK_URL:?Set dev Keycloak URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-treetracker}
+      KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID:?Set public Keycloak client}
+      KEYCLOAK_CLIENT_EXPECTED_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+      KEYCLOAK_ACCEPTED_CLIENT_IDS: ${KEYCLOAK_CLIENT_ID}
+      EXPECTED_DATABASE: ${EXPECTED_DATABASE:-treetracker}
+      EXPECTED_DATABASE_HOST: ${EXPECTED_DATABASE_HOST:?Confirm current dev DB hostname}
+      DEMO_READ_ONLY: ${DEMO_READ_ONLY:-true}
+      PGSSLROOTCERT: /run/secrets/postgres-ca.crt
+      CONTRACT_SERVICE_URL: http://127.0.0.1:3007
+    secrets:
+      - runtime_env
+      - source: database_ca
+        target: postgres-ca.crt
+    healthcheck:
+      test:
+        [CMD, node, /app/healthcheck.cjs, 'http://127.0.0.1:3000/health/ready']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+  contracts:
+    <<: *common
+    image: treetracker-demo-contracts:${RELEASE_TAG:?Set a release tag}
+    build:
+      context: .
+      dockerfile: Dockerfile.contracts
+    # Share only network namespace: owner binds loopback, no public contract port.
+    # This preserves the API's HTTPS-outside-loopback transport enforcement.
+    network_mode: service:api
+    depends_on:
+      api:
+        condition: service_healthy
+        restart: true
+    environment:
+      NODE_ENV: production
+      KEYCLOAK_URL: ${KEYCLOAK_URL}
+      KEYCLOAK_REALM: ${KEYCLOAK_REALM:-treetracker}
+      KEYCLOAK_ACCEPTED_CLIENT_IDS: ${KEYCLOAK_CLIENT_ID}
+      EXPECTED_DATABASE: ${EXPECTED_DATABASE:-treetracker}
+      EXPECTED_DATABASE_HOST: ${EXPECTED_DATABASE_HOST:?Confirm current dev DB hostname}
+      DEMO_READ_ONLY: ${DEMO_READ_ONLY:-true}
+      PGSSLROOTCERT: /run/secrets/postgres-ca.crt
+    secrets:
+      - runtime_env
+      - source: database_ca
+        target: postgres-ca.crt
+    healthcheck:
+      test:
+        [CMD, node, /app/healthcheck.cjs, 'http://127.0.0.1:3007/health/ready']
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 20s
+  web:
+    <<: *common
+    image: treetracker-demo-web:${RELEASE_TAG:?Set a release tag}
+    build:
+      context: .
+      dockerfile: Dockerfile.web
+      args:
+        PUBLIC_ORIGIN: ${PUBLIC_ORIGIN:?Set HTTPS test origin}
+        KEYCLOAK_URL: ${KEYCLOAK_URL}
+        KEYCLOAK_REALM: ${KEYCLOAK_REALM:-treetracker}
+        KEYCLOAK_CLIENT_ID: ${KEYCLOAK_CLIENT_ID}
+    ports:
+      - '127.0.0.1:${DEMO_HTTP_PORT:-18082}:8080'
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: [CMD, wget, -q, --spider, 'http://127.0.0.1:8080/health/live']
+      interval: 30s
+      timeout: 5s
+      retries: 3
+secrets:
+  runtime_env:
+    file: ${RUNTIME_SECRETS_FILE:-./secrets/runtime.env}
+  database_ca:
+    file: ${DATABASE_CA_FILE:-./secrets/postgres-ca.crt}
