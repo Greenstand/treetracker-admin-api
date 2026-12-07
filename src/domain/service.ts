@@ -407,6 +407,7 @@ export class AdminDomainService {
       search = (text(query.search, 'Search', false, 160) ?? '').toLowerCase();
     const result = await this.pool.query(
       `SELECT c.project_id,p.name AS project_name,c.grower_account_id,c.capture_quota,c.id,c.status,c.notes,c.signed_at,c.closed_at,c.created_at,
+      (SELECT count(*)::int FROM contracts.contract_capture allocation WHERE allocation.contract_id=c.id) AS approved_captures,
       a.name AS agreement_name,a.description,a.capture_payment,a.capture_payment_currency,a.max_captures,
       a.growing_organization_id AS organization_id,o.org_name AS organization_name,
       nullif(trim(concat_ws(' ',w.first_name,w.last_name)),'') AS worker_name

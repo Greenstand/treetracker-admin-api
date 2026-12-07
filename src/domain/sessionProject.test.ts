@@ -6,6 +6,41 @@ const id = '11111111-2222-4333-8444-555555555555';
 const request = {
   user: { id, policy: { policies: [{ name: 'greenstand-admin' }] } },
 } as KeycloakRequest;
+it('blocks project changes for sessions already counted against a contract', async () => {
+  const query = jest.fn(async (sql: string) => {
+    if (sql.includes('FROM contracts.contract_capture'))
+      return { rows: [], rowCount: 1 };
+    if (sql.includes('FOR UPDATE OF s'))
+      return { rows: [{ organization_id: id, project_id: null }], rowCount: 1 };
+    if (sql.includes('FROM stakeholder.project'))
+      return { rows: [], rowCount: 1 };
+    return { rows: [], rowCount: 0 };
+  });
+  const service = new AdminDomainService({
+    connect: async () => ({ query, release() {} }),
+  } as unknown as Pool);
+  jest.spyOn(service, 'organization').mockResolvedValue(id);
+  jest.spyOn(service, 'requirePermission').mockResolvedValue(undefined);
+  await expect(
+    changeSessionProject(
+      service,
+      {
+        user: { id, policy: { policies: [{ name: 'greenstand-admin' }] } },
+      } as KeycloakRequest,
+      id,
+      {
+        requestId: id,
+        project_id: id,
+        expected_project_id: null,
+        expected_event_id: null,
+        reason: 'Correction',
+      },
+    ),
+  ).rejects.toThrow('allocated to a contract');
+  expect(query.mock.calls.some(([sql]) => sql.startsWith('UPDATE'))).toBe(
+    false,
+  );
+});
 it('hides sessions outside the resolved organization', async () => {
   const query = jest.fn().mockResolvedValue({ rows: [], rowCount: 0 });
   const service = new AdminDomainService({ query } as unknown as Pool);

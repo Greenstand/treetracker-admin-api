@@ -52,6 +52,7 @@ services:
         restart: true
     environment:
       NODE_ENV: production
+      CONTRACT_CAPTURE_ALLOCATION_ENABLED: "true"
       KEYCLOAK_URL: ${KEYCLOAK_URL}
       KEYCLOAK_REALM: ${KEYCLOAK_REALM:-treetracker}
       KEYCLOAK_ACCEPTED_CLIENT_IDS: ${KEYCLOAK_CLIENT_ID}

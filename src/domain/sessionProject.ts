@@ -137,6 +137,21 @@ export async function changeSessionProject(
           'Choose an active project in the session organization',
         );
     }
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      'contract-allocation-session:' + session,
+    ]);
+    if (
+      (
+        await c.query(
+          'SELECT 1 FROM contracts.contract_capture WHERE session_id=$1 LIMIT 1',
+          [session],
+        )
+      ).rowCount
+    )
+      throw new DomainError(
+        409,
+        'This session has captures allocated to a contract. Resolve the contract allocation before changing its project.',
+      );
     await c.query('UPDATE field_data.session SET project_id=$2 WHERE id=$1', [
       session,
       target,

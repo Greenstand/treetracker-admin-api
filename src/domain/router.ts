@@ -12,6 +12,7 @@ import {
   workerVerification,
   saveContract,
   contractHistory,
+  contractCaptures,
 } from './contracts';
 import express, { Request, Response, NextFunction } from 'express';
 import { Pool } from 'pg';
@@ -269,6 +270,10 @@ export function createDomainRouter(service: AdminDomainService) {
   router.get(
     '/contracts/:id/history',
     route((req) => contractHistory(service, req, req.params.id)),
+  );
+  router.get(
+    '/contracts/:id/captures',
+    route((req) => contractCaptures(service, req, req.params.id, req.query)),
   );
   router.get(
     '/growers/:id/worker-verification',

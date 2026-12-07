@@ -6,6 +6,7 @@ import {
   saveAgreement,
   workerVerification,
   contractServiceRequest,
+  contractCaptures,
 } from './contracts';
 const id = '11111111-2222-4333-8444-555555555555';
 const req = {
@@ -13,6 +14,22 @@ const req = {
   user: { id },
 } as KeycloakRequest;
 const original = process.env.CONTRACT_SERVICE_URL;
+it('forwards scoped allocation history and paging without reading or writing the owner ledger', async () => {
+  const query = jest.fn(),
+    s = new AdminDomainService({ query } as unknown as Pool);
+  const fetcher = jest
+    .spyOn(global, 'fetch')
+    .mockResolvedValue({
+      ok: true,
+      json: async () => ({ rows: [], hasNext: false }),
+    } as Response);
+  await contractCaptures(s, req, id, { organizationId: id, page: 2, size: 25 });
+  expect(String(fetcher.mock.calls[0][0])).toContain(
+    '/contracts/' + id + '/captures?organizationId=' + id,
+  );
+  expect(String(fetcher.mock.calls[0][0])).toContain('page=2');
+  expect(query).not.toHaveBeenCalled();
+});
 beforeEach(() => {
   process.env.CONTRACT_SERVICE_URL = 'https://contracts.internal';
 });

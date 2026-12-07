@@ -100,3 +100,12 @@ Share the repository, lockfile, images and `.env.example`. Each developer suppli
 ## Checks
 
 Run `node --test tests/*.test.cjs`, `bash -n bin/*.sh`, and `docker compose --env-file .env.example config --quiet` (use temporary placeholder secret files for config validation only). An actual image build, database connectivity, Plesk routing and browser authentication must be verified on a working Docker host; see the delivery notes for which checks were executed.
+
+
+## Capture-allocation release — 7 December 2026
+
+Apply the owning Contract API migration `20261207100000-contract-capture-allocation` before updating this package. It has been rehearsed/applied only to the verified shared dev DB. The new owner startup requires the ledger. The owner worker is enabled by Compose but stays inactive while `DEMO_READ_ONLY=true`. When writes are deliberately enabled, it reconciles approved captures against signed contracts about every 30 seconds. The API/client show approved quota progress and the allocation trail; neither creates payments or earnings.
+
+For an existing server checkout, pull the updated deployment branch as its repository owner (the original Plesk system user), use a new release tag such as `demo-20261207` in `.env`, then run `./bin/deploy.sh` as the Docker administrator. Keep the private secret files and current login settings. Do not reapply migrations blindly or reuse the previous release tag. The old images can be retained for application rollback; the ledger must not be dropped as a routine rollback.
+
+This server uses **Apache on ports 80/443; host nginx is inactive**. Plesk's Docker proxy rule alone did not route requests. Its per-domain additional HTTP/HTTPS Apache directives proxy to `http://127.0.0.1:18082/`, preserving Host and excluding `/.well-known/acme-challenge/`. Keep that domain-specific route; do not enable host nginx or change the recruitment site's routing to deploy an application update. The nginx inside the web container remains the frontend/API proxy.

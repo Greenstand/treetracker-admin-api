@@ -13,6 +13,11 @@ const { createAdminRouter } = require('./server/admin/router');
 (async () => {
   const pool = createPool();
   await verifyDatabase(pool);
+  await pool.query('SELECT capture_id FROM contracts.contract_capture LIMIT 0');
+  const stopAllocator =
+    require('./server/admin/captureAllocation').startCaptureAllocator(pool);
+  process.once('SIGTERM', stopAllocator);
+  process.once('SIGINT', stopAllocator);
   const app = express();
   app.disable('x-powered-by');
   health(app, pool);

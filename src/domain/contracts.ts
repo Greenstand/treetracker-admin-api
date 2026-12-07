@@ -96,6 +96,16 @@ export const agreementHistory = (
   r: KeycloakRequest,
   id: string,
 ) => contractServiceRequest(r, '/agreements/' + uuid(id) + '/history');
+export const contractCaptures = (
+  _s: AdminDomainService,
+  r: KeycloakRequest,
+  id: string,
+  q: Query,
+) =>
+  contractServiceRequest(
+    r,
+    queryPath('/contracts/' + uuid(id) + '/captures', q),
+  );
 export const saveContract = (
   _s: AdminDomainService,
   r: KeycloakRequest,

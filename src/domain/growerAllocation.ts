@@ -132,6 +132,22 @@ export async function allocateUnassigned(
     );
   const sessions = snapshot.sessions.map((s) => s.id),
     captures = snapshot.captures.map((c) => c.id);
+  for (const session of [...sessions].sort())
+    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      'contract-allocation-session:' + session,
+    ]);
+  if (
+    (
+      await db.query(
+        'SELECT 1 FROM contracts.contract_capture WHERE session_id=ANY($1::uuid[]) LIMIT 1',
+        [sessions],
+      )
+    ).rowCount
+  )
+    throw new DomainError(
+      409,
+      'These observations include captures allocated to a contract. Resolve the contract allocation before moving them.',
+    );
   await db.query(
     'UPDATE field_data.session SET organization_id=$2,project_id=$3 WHERE id=ANY($1::uuid[])',
     [sessions, target, project],

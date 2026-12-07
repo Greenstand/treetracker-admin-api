@@ -15,6 +15,8 @@ const snapshot = {
 };
 function db() {
   const query = jest.fn(async (sql: string) => {
+    if (sql.includes('FROM contracts.contract_capture'))
+      return { rows: [], rowCount: 0 };
     if (sql.includes('SELECT s.id')) return { rows: snapshot.sessions };
     if (sql.includes('SELECT c.id')) return { rows: snapshot.captures };
     if (sql.includes('count(*)')) return { rows: [{ count: 1 }] };
@@ -26,6 +28,27 @@ it('refuses a stale preview before any ownership write', async () => {
   const c = db();
   await expect(
     allocateUnassigned(c as unknown as PoolClient, id, id, null, 'stale'),
+  ).rejects.toMatchObject({ statusCode: 409 });
+  expect(c.query.mock.calls.some(([sql]) => sql.startsWith('UPDATE'))).toBe(
+    false,
+  );
+});
+it('refuses an ownership move after contract allocation before any write', async () => {
+  const c = db();
+  const original = c.query.getMockImplementation()!;
+  c.query.mockImplementation(async (sql: string) =>
+    sql.includes('FROM contracts.contract_capture')
+      ? { rows: [], rowCount: 1 }
+      : original(sql),
+  );
+  await expect(
+    allocateUnassigned(
+      c as unknown as PoolClient,
+      id,
+      id,
+      null,
+      allocationVersion(snapshot, id, null),
+    ),
   ).rejects.toMatchObject({ statusCode: 409 });
   expect(c.query.mock.calls.some(([sql]) => sql.startsWith('UPDATE'))).toBe(
     false,
