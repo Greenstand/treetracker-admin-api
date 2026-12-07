@@ -430,7 +430,113 @@ describe('auth', () => {
         expect(response.statusCode).toBe(401);
       });
     });
+    describe('GET /auth/messaging-authorization', () => {
+      const tokenUser = {
+        id: 42,
+        userName: 'test',
+        passwordHash: 'testHash',
+        policy: { policies: [] },
+      };
 
+      const databaseUser = {
+        id: 42,
+        user_name: 'test',
+        password_hash: 'testHash',
+      };
+
+      it('identifies a platform administrator', async () => {
+        const jwt = require('jsonwebtoken');
+        jwt.verify.mockReturnValueOnce(tokenUser);
+
+        const userSpy = jest
+          .spyOn(auth.helper, 'getActiveAdminUser')
+          .mockResolvedValue({ rows: [databaseUser] });
+
+        const permissionsSpy = jest
+          .spyOn(auth.helper, 'loadUserPermissions')
+          .mockResolvedValue({
+            policy: {
+              policies: [{ name: 'super_permission' }],
+            },
+          });
+
+        try {
+          const response = await request(app)
+            .get('/auth/messaging-authorization')
+            .set('authorization', 'testToken');
+
+          expect(response.statusCode).toBe(200);
+          expect(response.body).toEqual({
+            authenticated: true,
+            isPlatformAdmin: true,
+            organization: null,
+          });
+          expect(permissionsSpy).toHaveBeenCalledWith(42);
+        } finally {
+          userSpy.mockRestore();
+          permissionsSpy.mockRestore();
+        }
+      });
+
+      it('identifies a non-platform administrator', async () => {
+        const jwt = require('jsonwebtoken');
+        jwt.verify.mockReturnValueOnce(tokenUser);
+
+        const userSpy = jest
+          .spyOn(auth.helper, 'getActiveAdminUser')
+          .mockResolvedValue({ rows: [databaseUser] });
+
+        const permissionsSpy = jest
+          .spyOn(auth.helper, 'loadUserPermissions')
+          .mockResolvedValue({
+            policy: {
+              policies: [{ name: 'list_tree' }],
+              organization: { id: 10, name: 'Example Organization' },
+            },
+          });
+
+        try {
+          const response = await request(app)
+            .get('/auth/messaging-authorization')
+            .set('authorization', 'testToken');
+
+          expect(response.statusCode).toBe(200);
+          expect(response.body.isPlatformAdmin).toBe(false);
+          expect(response.body.organization).toEqual({
+            id: 10,
+            name: 'Example Organization',
+          });
+        } finally {
+          userSpy.mockRestore();
+          permissionsSpy.mockRestore();
+        }
+      });
+
+      it('rejects a session when the database user ID differs', async () => {
+        const jwt = require('jsonwebtoken');
+        jwt.verify.mockReturnValueOnce(tokenUser);
+
+        const userSpy = jest
+          .spyOn(auth.helper, 'getActiveAdminUser')
+          .mockResolvedValue({
+            rows: [{ ...databaseUser, id: 99 }],
+          });
+
+        const permissionsSpy = jest.spyOn(auth.helper, 'loadUserPermissions');
+
+        try {
+          const response = await request(app)
+            .get('/auth/messaging-authorization')
+            .set('authorization', 'testToken');
+
+          expect(response.statusCode).toBe(401);
+          expect(permissionsSpy).not.toHaveBeenCalled();
+        } finally {
+          userSpy.mockRestore();
+          permissionsSpy.mockRestore();
+        }
+      });
+    });
     describe('GET /auth/check_session', () => {
       it('Successfully', async () => {
         const jwt = require('jsonwebtoken');
