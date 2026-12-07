@@ -9,6 +9,6 @@
   },
   "contract-api": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-contract-api.git",
-    "commit": "3283f5f5b45226b33759f5dfaf12c46dde33cb43"
+    "commit": "aa59dc45935b5cfd4e0ebedefed85b0dbc72cdf3"
   }
 }
