@@ -72,7 +72,8 @@ helper.getActiveAdminUserRoles = async function (userId) {
   // Include role details
   return await pool.query(
     `select * from admin_user_role aur left join admin_role ar on aur.role_id = ar.id
-     where aur.admin_user_id = ${userId} and aur.active = true`,
+     where aur.admin_user_id = $1 and aur.active = true`,
+    [userId],
   );
 };
 
@@ -99,7 +100,8 @@ helper.addAdminUserRole = async function (userId, roleId) {
 
 helper.getActiveAdminUser = async function (userName) {
   return await pool.query(
-    `select * from admin_user where user_name = '${userName}' and active = true`,
+    'select * from admin_user where user_name = $1 and active = true',
+    [userName],
   );
 };
 
@@ -126,23 +128,34 @@ helper.getAdminRoles = async function (roleIds) {
 // load roles and policy (permissions)
 helper.loadUserPermissions = async function (userId) {
   const userDetails = {};
-  //get roles
   const result = await helper.getActiveAdminUserRoles(userId);
-  expect(result.rows.length).toBeGreaterThan(0);
-  userDetails.role = result.rows.map((r) => r.role_id);
-  userDetails.roleNames = result.rows.map((r) => r.role_name);
-  //get policies
-  const roleResult = await helper.getAdminRoles(userDetails.role);
-  const policyObjects = roleResult?.rows.map((r) => r.policy);
+  const activeRoles = result?.rows || [];
 
-  // Build a composite policy object from the various roles
-  userDetails.policy = policyObjects?.reduce(
+  userDetails.role = activeRoles.map((r) => r.role_id);
+  userDetails.roleNames = activeRoles.map((r) => r.role_name);
+
+  // A newly registered user may not have any roles yet.
+  if (activeRoles.length === 0) {
+    userDetails.policy = { policies: [] };
+    return userDetails;
+  }
+
+  const roleResult = await helper.getAdminRoles(userDetails.role);
+  const policyObjects = roleResult?.rows.map((r) => r.policy) || [];
+
+  // Build a composite policy object from the various roles.
+  userDetails.policy = policyObjects.reduce(
     (compositePolicy, policyObj) => {
-      // Assume one organization and apply to all policies
+      if (!policyObj) {
+        return compositePolicy;
+      }
+
+      // Assume one organization and apply it to all policies.
       if (policyObj.organization) {
         compositePolicy.organization = policyObj.organization;
       }
-      policyObj.policies.forEach((p) => {
+
+      (policyObj.policies || []).forEach((p) => {
         if (!compositePolicy.policies.find((cp) => cp.name === p.name)) {
           compositePolicy.policies.push(p);
         }
@@ -152,6 +165,7 @@ helper.loadUserPermissions = async function (userId) {
     },
     { policies: [] },
   );
+
   return userDetails;
 };
 
@@ -537,6 +551,41 @@ const isAuth = async (req, res, next) => {
         }
       }
     }
+    if (url.match(/\/auth\/messaging-authorization/)) {
+      const result = await helper.getActiveAdminUser(userSession.userName);
+
+      if (!result.rows.length || userSession.id == null) {
+        res.status(401).json({ error: 'Session expired' });
+        return;
+      }
+
+      const activeUser = utils.convertCamel(result.rows[0]);
+
+      if (
+        Number(activeUser.id) !== Number(userSession.id) ||
+        activeUser.passwordHash !== userSession.passwordHash
+      ) {
+        res.status(401).json({ error: 'Session expired' });
+        return;
+      }
+
+      const currentPermissions = await helper.loadUserPermissions(
+        userSession.id,
+      );
+
+      const currentPolicies = currentPermissions.policy?.policies || [];
+      const isPlatformAdmin = currentPolicies.some(
+        (permission) => permission.name === POLICIES.SUPER_PERMISSION,
+      );
+
+      res.status(200).json({
+        authenticated: true,
+        isPlatformAdmin,
+        organization: currentPermissions.policy?.organization || null,
+      });
+      return;
+    }
+
     const passwordMatcher = url.match(/\/auth\/admin_users\/(\d+)\/password/);
     if (passwordMatcher && passwordMatcher.length > 1) {
       if (policies.some((r) => r.name === POLICIES.SUPER_PERMISSION)) {
