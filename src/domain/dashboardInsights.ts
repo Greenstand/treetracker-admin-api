@@ -75,12 +75,16 @@ export async function owedPayments(
   const access = await contractAccess(s, req, q);
   if (!access.allowed) return { available: false, reason: 'upgrade_required' };
   const result = await s.pool.query(
-    `SELECT e.currency::text AS currency,sum(e.amount)::text AS amount,
+    `SELECT e.currency::text AS currency,sum(greatest(e.amount-coalesce(settled.amount,0),0))::text AS amount,
    count(*)::int AS earnings_count,count(DISTINCT e.worker_id)::int AS payees
    FROM earnings.earnings e JOIN contracts.contract c ON c.id=e.contract_id
    JOIN contracts.agreement a ON a.id=c.agreement_id
+   LEFT JOIN LATERAL (SELECT sum(pa.amount) AS amount FROM earnings.payment_allocation pa
+     JOIN earnings.payment payment ON payment.id=pa.payment_id
+     WHERE pa.earnings_id=e.id AND payment.status='confirmed') settled ON true
    WHERE a.growing_organization_id=$1 AND e.active AND e.status='calculated'
      AND e.paid_at IS NULL AND e.payment_confirmed_at IS NULL
+     AND e.amount>coalesce(settled.amount,0)
    GROUP BY e.currency ORDER BY e.currency`,
     [org],
   );

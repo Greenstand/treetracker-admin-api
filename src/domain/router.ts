@@ -20,7 +20,7 @@ import { readFileSync } from 'fs';
 import getDatasource from '../datasources/config';
 import { KeycloakRequest } from '../middleware/keycloakMiddleware';
 import { AdminDomainService } from './service';
-import { DomainError } from './validation';
+import { DomainError, uuid } from './validation';
 import { subscriptionPlanCatalog } from './plans';
 import { members, saveMember } from './members';
 import { billingStatus, openBilling, contractAccess } from './checkout';
@@ -35,6 +35,11 @@ import { captureTags } from './captureTags';
 import { sessionProject, changeSessionProject } from './sessionProject';
 import { allocationPreview } from './growerAllocation';
 import { growerTransfers, transferGrower } from './growerTransfer';
+import {
+  paymentRequest,
+  uploadPaymentEvidence,
+  downloadPaymentEvidence,
+} from './payments';
 
 export function createDomainRouter(service: AdminDomainService) {
   const router = express.Router();
@@ -77,6 +82,70 @@ export function createDomainRouter(service: AdminDomainService) {
   router.get(
     '/contract-access',
     route((req) => contractAccess(service, req, req.query)),
+  );
+  router.get(
+    '/payments/liabilities',
+    route((req) =>
+      paymentRequest(req, '/liabilities', 'GET', undefined, req.query),
+    ),
+  );
+  router.get(
+    '/payments',
+    route((req) => paymentRequest(req, '', 'GET', undefined, req.query)),
+  );
+  router.post(
+    '/payments',
+    route((req) => paymentRequest(req, '', 'POST', req.body)),
+  );
+  router.get(
+    '/payments/:id',
+    route((req) =>
+      paymentRequest(
+        req,
+        '/' + uuid(req.params.id),
+        'GET',
+        undefined,
+        req.query,
+      ),
+    ),
+  );
+  router.patch(
+    '/payments/:id',
+    route((req) =>
+      paymentRequest(req, '/' + uuid(req.params.id), 'PATCH', req.body),
+    ),
+  );
+  router.post(
+    '/payments/:id/evidence',
+    express.raw({
+      type: ['application/pdf', 'image/png', 'image/jpeg'],
+      limit: '10mb',
+    }),
+    route((req) =>
+      uploadPaymentEvidence(req, req.params.id, req.query, req.body),
+    ),
+  );
+  router.get(
+    '/payments/:id/evidence/:evidenceId',
+    (req: KeycloakRequest, res, next) => {
+      downloadPaymentEvidence(
+        req,
+        req.params.id,
+        req.params.evidenceId,
+        req.query,
+      )
+        .then((file) =>
+          res
+            .set({
+              'Content-Type': 'application/octet-stream',
+              'Content-Disposition': file.disposition,
+              'Cache-Control': 'no-store',
+              'X-Content-Type-Options': 'nosniff',
+            })
+            .send(file.bytes),
+        )
+        .catch(next);
+    },
   );
   router.use((req: KeycloakRequest, _res: Response, next: NextFunction) => {
     if (
