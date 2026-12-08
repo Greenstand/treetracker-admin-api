@@ -113,3 +113,31 @@ it('denies organization project managers before opening a transaction', async ()
   ).rejects.toMatchObject({ statusCode: 403 });
   expect(connect).not.toHaveBeenCalled();
 });
+
+it('blocks project corrections that would split existing tree history across projects', async () => {
+  const query = jest.fn(async (sql: string) => {
+    if (sql.includes('FOR UPDATE OF s'))
+      return { rows: [{ organization_id: id, project_id: null }], rowCount: 1 };
+    if (sql.includes('FROM stakeholder.project'))
+      return { rows: [], rowCount: 1 };
+    if (sql.includes('tree_id IS NOT NULL')) return { rows: [], rowCount: 1 };
+    return { rows: [], rowCount: 0 };
+  });
+  const service = new AdminDomainService({
+    connect: async () => ({ query, release() {} }),
+  } as unknown as Pool);
+  jest.spyOn(service, 'organization').mockResolvedValue(id);
+  jest.spyOn(service, 'requirePermission').mockResolvedValue(undefined);
+  await expect(
+    changeSessionProject(service, request, id, {
+      requestId: id,
+      project_id: id,
+      expected_project_id: null,
+      expected_event_id: null,
+      reason: 'Correction',
+    }),
+  ).rejects.toThrow('tree-matched');
+  expect(query.mock.calls.some(([sql]) => sql.startsWith('UPDATE'))).toBe(
+    false,
+  );
+});

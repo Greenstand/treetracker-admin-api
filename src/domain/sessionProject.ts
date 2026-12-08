@@ -138,6 +138,9 @@ export async function changeSessionProject(
         );
     }
     await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
+      'matching-organization:' + row.organization_id,
+    ]);
+    await c.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))', [
       'contract-allocation-session:' + session,
     ]);
     if (
@@ -151,6 +154,18 @@ export async function changeSessionProject(
       throw new DomainError(
         409,
         'This session has captures allocated to a contract. Resolve the contract allocation before changing its project.',
+      );
+    if (
+      (
+        await c.query(
+          "SELECT 1 FROM treetracker.capture WHERE session_id=$1 AND status='active' AND tree_id IS NOT NULL LIMIT 1",
+          [session],
+        )
+      ).rowCount
+    )
+      throw new DomainError(
+        409,
+        'This session contains tree-matched captures. Reconcile tree history before changing its project.',
       );
     await c.query('UPDATE field_data.session SET project_id=$2 WHERE id=$1', [
       session,

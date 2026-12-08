@@ -1,3 +1,4 @@
+import { matchingRequest, matchingCapturePath } from './matching';
 import {
   dashboardUsage,
   projectProgress,
@@ -56,6 +57,54 @@ export function createDomainRouter(service: AdminDomainService) {
       }
       next();
     },
+  );
+  router.get('/matching', (req: KeycloakRequest, res, next) =>
+    matchingRequest(req, '', req.query)
+      .then((value) => res.json(value))
+      .catch(next),
+  );
+  router.get('/matching/history', (req: KeycloakRequest, res, next) =>
+    matchingRequest(req, '/history', req.query)
+      .then((value) => res.json(value))
+      .catch(next),
+  );
+  router.get('/matching/:id', (req: KeycloakRequest, res, next) =>
+    Promise.resolve()
+      .then(() =>
+        matchingRequest(req, matchingCapturePath(req.params.id), req.query),
+      )
+      .then((value) => res.json(value))
+      .catch(next),
+  );
+  router.get(
+    '/matching/:id/trees/:treeId/history',
+    (req: KeycloakRequest, res, next) =>
+      Promise.resolve()
+        .then(() =>
+          matchingRequest(
+            req,
+            matchingCapturePath(req.params.id) +
+              '/trees/' +
+              uuid(req.params.treeId) +
+              '/history',
+            req.query,
+          ),
+        )
+        .then((value) => res.json(value))
+        .catch(next),
+  );
+  router.post('/matching/:id/decision', (req: KeycloakRequest, res, next) =>
+    Promise.resolve()
+      .then(() =>
+        matchingRequest(
+          req,
+          matchingCapturePath(req.params.id) + '/decision',
+          {},
+          req.body,
+        ),
+      )
+      .then((value) => res.json(value))
+      .catch(next),
   );
   const platform = (
     request: KeycloakRequest,
