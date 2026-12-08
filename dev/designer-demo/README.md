@@ -1,6 +1,6 @@
 # Treetracker designer demo on Plesk
 
-This is a deployment package for the NDM admin-panel work, not a fork of its services. It builds four separate images from reviewed, pinned GitHub commits: React frontend, Admin Domain API, contract administration service, and earnings/payment ledger owner. It uses the **existing shared dev database and dev Keycloak**, with optional Stripe sandbox lookups. No production configuration or database is provisioned. It is **not yet a standalone seeded local-development environment**.
+This is a deployment package for the NDM admin-panel work, not a fork of its services. It builds five separate images from reviewed, pinned GitHub commits: React frontend, Admin Domain API, contract administration service, earnings/payment ledger owner, and manual Treetracker matching owner. It uses the **existing shared dev database and dev Keycloak**, with optional Stripe sandbox lookups. No production configuration or database is provisioned. It is **not yet a standalone seeded local-development environment**.
 
 The intended hostname is `treetracker-admin-panel.esealtd.com`. Plesk owns HTTPS. Only the frontend proxy is published, on host loopback port 18082 by default. The contract container shares the API's network namespace and listens on loopback; it retains its own process, credentials and JWT authorization. It has no publicly published port. This avoids weakening the API's requirement for HTTPS to non-loopback contract services.
 
@@ -12,7 +12,7 @@ The intended hostname is `treetracker-admin-panel.esealtd.com`. Plesk owns HTTPS
 - Read-only designer mode defaults on. API POST/PATCH/PUT/DELETE are refused. Forms can be inspected but cannot be saved. Turn it off only for deliberately authorized testing against shared dev data.
 - NDM dashboard/projects/growers/sessions/species/verification and scoped admin views use this API. Account profile and pending org-binding reads are included. Binding mutations and legacy wallet/messaging/matching APIs are not exposed by this package. Legacy API roots deliberately point to disabled local paths, never production services.
 - Billing status can be read using sandbox credentials; upgrade/checkout is blocked in read-only mode. An existing sandbox webhook remains a separate deployment; this package does not host a webhook or configure Stripe/Keycloak automatically.
-- No automatic schema migrations, no production DB grants, no Android ingestion implementation, and no verification event-outbox publisher. Approval, if writes are enabled, is not a complete downstream capture-matching deployment.
+- No automatic schema migrations, no production DB grants, no Android ingestion implementation, and no verification event-outbox publisher. Manual matching is available when writes are enabled; automatic CaptureCreated publication/reconciliation remains pending.
 - No new demo login or authorization bypass. The designer needs their own authorized dev Keycloak account. Organization roles restrict what they can view. The shared dev database contains contact/location information: choose an appropriate organization/account for sharing, or use sanitized data in a later isolated environment.
 
 ## Server prerequisites
@@ -21,7 +21,7 @@ Linux with Docker Engine, Compose supporting `depends_on.restart` and `up --wait
 
 ## 1. Obtain the package
 
-Clone `SebastianGaertnersAI/treetracker-admin-api`, branch `feat/domain-admin-views`, then enter `dev/designer-demo`. The deploy script fetches the four exact commits listed in `sources.lock.json`. The default pins describe the tested manual payment-ledger release, including contract capture attribution, rather than moving branch heads.
+Clone `SebastianGaertnersAI/treetracker-admin-api`, branch `feat/domain-admin-views`, then enter `dev/designer-demo`. The deploy script fetches the five exact commits listed in `sources.lock.json`. The default pins describe the tested manual capture-matching release, including payment ledger and contract capture attribution, rather than moving branch heads.
 
 ```bash
 git clone --branch feat/domain-admin-views https://github.com/SebastianGaertnersAI/treetracker-admin-api.git
@@ -118,3 +118,9 @@ Apply owning earnings migration `20261207120000-contract-payment-ledger` before 
 Proof files live in the `payment_evidence` named volume, not the image, repository or Plesk document root. Back up that volume and corresponding database evidence metadata together; do not remove volumes during updates. Read-only mode blocks payment business mutations, while authorized proof downloads may append access audit records. No receipt is public or served as inline HTML. Existing NDM calculated liabilities are required; capture attribution is not an earnings generator. The module records external manual payments, never sends money.
 
 Use a fresh release tag such as `demo-20261208-payments`, pull the deployment branch as its repository owner, and run the deploy script as the Docker administrator. Keep the existing private files and per-domain Apache route. Local native services/tests do not constitute a Plesk deployment or image build. Legacy financial writer/CSV compatibility and the separate Node 22 CI patch are documented in the owning earnings PR; coordinate them before any production rollout.
+
+## Manual capture-matching release
+
+The matching release adds a fifth owner service from pinned Treetracker source, exposing only independently authenticated `/admin/matching` routes on the shared API loopback network (3009). It publishes no public port, outbox event or token. Apply the schema-only `20261208120000-capture-matching-audit` migration in the owning Treetracker repository first; it has already been rehearsed/applied to verified dev during development. Existing private configuration defaults to DATABASE_URL, with optional MATCHING_DATABASE_URL. Read-only mode refuses matching decisions.
+
+The screen's contextual links use organization and available session/project/capture context. Manual decisions use six metres/thirty days and strict same-org/project history, with explicit reason/version and distinct-new-tree confirmation. They do not transfer assets, reassign tree history or replace automatic publisher/legacy-writer reconciliation. Keep old automatic matchers/publishers out of this manual demo release. The private payment evidence volume is retained.

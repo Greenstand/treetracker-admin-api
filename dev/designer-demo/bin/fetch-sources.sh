@@ -10,7 +10,7 @@ python3 - <<'PY' > "$manifest"
 import json, re
 from pathlib import Path
 items = json.loads(Path('sources.lock.json').read_text())
-assert set(items) == {'admin-api', 'admin-client', 'contract-api', 'earnings-api'}
+assert set(items) == {'admin-api', 'admin-client', 'contract-api', 'earnings-api', 'treetracker-api'}
 for name, entry in items.items():
     repository = entry['repository']
     commit = entry['commit']

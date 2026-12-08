@@ -123,6 +123,9 @@ test('runtime secrets cannot override routing and reject live Stripe or CA overr
     delete process.env.STRIPE_SECRET_KEY;
     writeFileSync(file, db.trim() + '?sslmode=no-verify\n');
     assert.throws(() => configure(file), /SSL query/);
+    writeFileSync(file, db+'MATCHING_DATABASE_URL=postgresql://user:placeholder@other.example/treetracker\n');
+    assert.throws(()=>configure(file),/Database host/);
+    delete process.env.MATCHING_DATABASE_URL;
     writeFileSync(file, db);
     configure(file);
     assert.equal(

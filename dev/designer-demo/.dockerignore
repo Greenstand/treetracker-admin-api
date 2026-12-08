@@ -11,6 +11,8 @@
 !sources/contract-api/**
 !sources/earnings-api/
 !sources/earnings-api/**
+!sources/treetracker-api/
+!sources/treetracker-api/**
 **/.git
 **/node_modules
 **/.env*

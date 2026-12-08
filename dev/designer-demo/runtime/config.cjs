@@ -6,6 +6,7 @@ function configure(secretPath = '/run/secrets/runtime_env') {
     'DATABASE_URL',
     'CONTRACT_DATABASE_URL',
     'PAYMENT_DATABASE_URL',
+    'MATCHING_DATABASE_URL',
     'KEYCLOAK_ADMIN_ID',
     'KEYCLOAK_ADMIN_CLIENT_SECRET',
     'STRIPE_SECRET_KEY',
@@ -28,6 +29,7 @@ function configure(secretPath = '/run/secrets/runtime_env') {
     process.env.DATABASE_URL,
     process.env.CONTRACT_DATABASE_URL,
     process.env.PAYMENT_DATABASE_URL,
+    process.env.MATCHING_DATABASE_URL,
   ].filter(Boolean)) {
     const database = new URL(value);
     if (!['postgres:', 'postgresql:'].includes(database.protocol))
