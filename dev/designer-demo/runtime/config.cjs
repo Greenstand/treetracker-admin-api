@@ -5,6 +5,7 @@ function configure(secretPath = '/run/secrets/runtime_env') {
   const allowed = new Set([
     'DATABASE_URL',
     'CONTRACT_DATABASE_URL',
+    'PAYMENT_DATABASE_URL',
     'KEYCLOAK_ADMIN_ID',
     'KEYCLOAK_ADMIN_CLIENT_SECRET',
     'STRIPE_SECRET_KEY',
@@ -26,6 +27,7 @@ function configure(secretPath = '/run/secrets/runtime_env') {
   for (const value of [
     process.env.DATABASE_URL,
     process.env.CONTRACT_DATABASE_URL,
+    process.env.PAYMENT_DATABASE_URL,
   ].filter(Boolean)) {
     const database = new URL(value);
     if (!['postgres:', 'postgresql:'].includes(database.protocol))
@@ -65,11 +67,9 @@ function readOnly(req, res, next) {
     process.env.DEMO_READ_ONLY !== 'false' &&
     !['GET', 'HEAD', 'OPTIONS'].includes(req.method)
   )
-    return res
-      .status(403)
-      .json({
-        error: 'This designer demo is read-only. Changes are disabled.',
-      });
+    return res.status(403).json({
+      error: 'This designer demo is read-only. Changes are disabled.',
+    });
   next();
 }
 

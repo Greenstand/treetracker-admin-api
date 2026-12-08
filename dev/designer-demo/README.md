@@ -1,6 +1,6 @@
 # Treetracker designer demo on Plesk
 
-This is a deployment package for the NDM admin-panel work, not a fork of its services. It builds three separate images from reviewed, pinned GitHub commits: React frontend, Admin Domain API, and contract administration service. It uses the **existing shared dev database and dev Keycloak**, with optional Stripe sandbox lookups. No production configuration or database is provisioned. It is **not yet a standalone seeded local-development environment**.
+This is a deployment package for the NDM admin-panel work, not a fork of its services. It builds four separate images from reviewed, pinned GitHub commits: React frontend, Admin Domain API, contract administration service, and earnings/payment ledger owner. It uses the **existing shared dev database and dev Keycloak**, with optional Stripe sandbox lookups. No production configuration or database is provisioned. It is **not yet a standalone seeded local-development environment**.
 
 The intended hostname is `treetracker-admin-panel.esealtd.com`. Plesk owns HTTPS. Only the frontend proxy is published, on host loopback port 18082 by default. The contract container shares the API's network namespace and listens on loopback; it retains its own process, credentials and JWT authorization. It has no publicly published port. This avoids weakening the API's requirement for HTTPS to non-loopback contract services.
 
@@ -21,7 +21,7 @@ Linux with Docker Engine, Compose supporting `depends_on.restart` and `up --wait
 
 ## 1. Obtain the package
 
-Clone `SebastianGaertnersAI/treetracker-admin-api`, branch `feat/domain-admin-views`, then enter `dev/designer-demo`. The deploy script fetches the three exact commits listed in `sources.lock.json`. The default pins describe the already-tested membership-preservation release, not a moving branch head.
+Clone `SebastianGaertnersAI/treetracker-admin-api`, branch `feat/domain-admin-views`, then enter `dev/designer-demo`. The deploy script fetches the four exact commits listed in `sources.lock.json`. The default pins describe the tested manual payment-ledger release, including contract capture attribution, rather than moving branch heads.
 
 ```bash
 git clone --branch feat/domain-admin-views https://github.com/SebastianGaertnersAI/treetracker-admin-api.git
@@ -109,3 +109,12 @@ Apply the owning Contract API migration `20261207100000-contract-capture-allocat
 For an existing server checkout, pull the updated deployment branch as its repository owner (the original Plesk system user), use a new release tag such as `demo-20261207` in `.env`, then run `./bin/deploy.sh` as the Docker administrator. Keep the private secret files and current login settings. Do not reapply migrations blindly or reuse the previous release tag. The old images can be retained for application rollback; the ledger must not be dropped as a routine rollback.
 
 This server uses **Apache on ports 80/443; host nginx is inactive**. Plesk's Docker proxy rule alone did not route requests. Its per-domain additional HTTP/HTTPS Apache directives proxy to `http://127.0.0.1:18082/`, preserving Host and excluding `/.well-known/acme-challenge/`. Keep that domain-specific route; do not enable host nginx or change the recruitment site's routing to deploy an application update. The nginx inside the web container remains the frontend/API proxy.
+
+
+## Manual payment-ledger release
+
+Apply owning earnings migration `20261207120000-contract-payment-ledger` before deploying this release (applied/rehearsed only on verified dev during development). Compose now includes a fourth independently authenticated payment owner, sharing API loopback networking on internal port 3008. Only the frontend's loopback host port remains published. Existing credentials work if their role grants the new earnings tables; a dedicated `PAYMENT_DATABASE_URL` is optional and belongs in the private runtime file.
+
+Proof files live in the `payment_evidence` named volume, not the image, repository or Plesk document root. Back up that volume and corresponding database evidence metadata together; do not remove volumes during updates. Read-only mode blocks payment business mutations, while authorized proof downloads may append access audit records. No receipt is public or served as inline HTML. Existing NDM calculated liabilities are required; capture attribution is not an earnings generator. The module records external manual payments, never sends money.
+
+Use a fresh release tag such as `demo-20261208-payments`, pull the deployment branch as its repository owner, and run the deploy script as the Docker administrator. Keep the existing private files and per-domain Apache route. Local native services/tests do not constitute a Plesk deployment or image build. Legacy financial writer/CSV compatibility and the separate Node 22 CI patch are documented in the owning earnings PR; coordinate them before any production rollout.

@@ -9,6 +9,8 @@
 !sources/admin-client/**
 !sources/contract-api/
 !sources/contract-api/**
+!sources/earnings-api/
+!sources/earnings-api/**
 **/.git
 **/node_modules
 **/.env*
