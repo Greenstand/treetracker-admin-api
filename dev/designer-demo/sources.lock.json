@@ -1,22 +1,22 @@
 {
   "admin-api": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-admin-api.git",
-    "commit": "3b2424d3bc4a2defe4bcd86c87d0de3a3c3747b6"
+    "commit": "eed4bce6aed555b19336be843f4accc6f5070afc"
   },
   "admin-client": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-admin-client.git",
-    "commit": "926285722cc0c6ced33a4cbeae75bf049fbd49b9"
+    "commit": "2b76e4e18d736dc581916365a8f7cc26b5bdad47"
   },
   "contract-api": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-contract-api.git",
-    "commit": "aa59dc45935b5cfd4e0ebedefed85b0dbc72cdf3"
+    "commit": "5e2e4aa057ff32d335b79d4df40b0d3ba5a7f7f6"
   },
   "earnings-api": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-earnings-api.git",
-    "commit": "a31038642d98845575db36122c67f4f23213192e"
+    "commit": "9a7bdcdb3e516c37590bd3a38291c200e9e06f8c"
   },
   "treetracker-api": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-api.git",
-    "commit": "fd69bfbcfb8292ee56bc6ab803976db52a6ff32e"
+    "commit": "73fb8915f1a8665fd606bc0150b33dafb42f28e1"
   }
 }
