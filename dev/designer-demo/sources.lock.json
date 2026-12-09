@@ -1,11 +1,11 @@
 {
   "admin-api": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-admin-api.git",
-    "commit": "eed4bce6aed555b19336be843f4accc6f5070afc"
+    "commit": "440b8ab8c35be73772c93e10ead4cccd4807cf78"
   },
   "admin-client": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-admin-client.git",
-    "commit": "939c9f375c7769919d358d04e034953ac8ea3d1f"
+    "commit": "5f15f4e5a51495a43198a712fa028f89de4dd79a"
   },
   "contract-api": {
     "repository": "https://github.com/SebastianGaertnersAI/treetracker-contract-api.git",
