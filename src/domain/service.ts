@@ -66,6 +66,16 @@ export class AdminDomainService {
   }
   async organizations(request: KeycloakRequest, query: Query) {
     const scope = await this.organization(request, query.organizationId);
+    const includeInactive =
+      query.includeInactive === true || query.includeInactive === 'true';
+    if (
+      includeInactive &&
+      !request.user?.policy.policies.some((p) => p.name === 'greenstand-admin')
+    )
+      throw new DomainError(
+        403,
+        'Only platform administrators can inspect inactive organizations',
+      );
     const { size, offset } = paging(query),
       search = (text(query.search, 'Search', false, 160) ?? '').toLowerCase();
     const sort =
@@ -78,9 +88,10 @@ export class AdminDomainService {
       o.email,o.phone,o.website,o.logo_url,o.active,o.updated_at::text AS updated_at,o.created_at,
       (SELECT count(*) FROM stakeholder.project p WHERE p.organization_id=o.id) AS project_count
       FROM stakeholder.stakeholder o WHERE lower(o.type)='organization' AND ($1::uuid IS NULL OR o.id=$1)
+      AND ($5::boolean OR o.active IS TRUE)
       AND ($2='' OR strpos(lower(concat_ws(' ',o.org_name,o.email,o.phone)),$2)>0)
       ORDER BY ${sort} ${direction} NULLS LAST,o.id LIMIT $3 OFFSET $4`,
-      [scope, search, size + 1, offset],
+      [scope, search, size + 1, offset, includeInactive],
     );
     return this.page(result.rows, size);
   }

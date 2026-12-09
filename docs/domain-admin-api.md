@@ -282,3 +282,7 @@ The owning module and rollout policy are in Treetracker `docs/ndm-manual-capture
 CSV exports use the applied filters, allowlisted selected fields, a 20,000-record cap, quote/newline/formula escaping, attachment/no-store headers and no legacy public-schema calls. Shared public tag names are offered only when used within the selected organization's captures; no global tag catalogue is exposed.
 
 All four domain/owner database factories now handle pg-pool idle connection errors without terminating Node or serializing error/client objects containing credentials. The pool discards the broken idle connection and reconnects on a subsequent request; failed business mutations are not automatically replayed. Keepalive is enabled. Request errors remain handled failures, not invented successful writes.
+
+## Active organization directory — 9 December 2026
+
+Organization reads default to active rows so retired/imported historical duplicate identities do not reappear in selection options. Only platform callers can explicitly request includeInactive=true for management history. The owning Stakeholder retirement audit records restored-row snapshots; retirements affect only rechecked empty records and never move observations or memberships. A dev backfill recreated 265 deleted UUIDs but retained all coherent fixtures; keeping the rows inactive blocks an exists-only missing-row import pattern. The exact external reimport job was not identified or modified.
