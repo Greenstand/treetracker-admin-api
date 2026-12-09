@@ -4,4 +4,3 @@ resources:
   - treetracker-admin-api-service.yaml
   - database-connection-sealed-secret.yaml
   - treetracker-admin-api-jwt-sealed-secret.yaml
-  - rabbitmq-sealedsecret.yaml
