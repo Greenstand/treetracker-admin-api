@@ -1,3 +1,4 @@
+import { captureRows, exportCaptures } from './captures';
 import { matchingRequest, matchingCapturePath } from './matching';
 import {
   dashboardUsage,
@@ -57,6 +58,26 @@ export function createDomainRouter(service: AdminDomainService) {
       }
       next();
     },
+  );
+  router.get('/captures', (req: KeycloakRequest, res, next) =>
+    captureRows(service, req, req.query)
+      .then((value) => res.json(value))
+      .catch(next),
+  );
+  router.get('/captures/export', (req: KeycloakRequest, res, next) =>
+    exportCaptures(service, req, req.query)
+      .then((value) =>
+        res
+          .set({
+            'Content-Type': 'text/csv; charset=utf-8',
+            'Content-Disposition': 'attachment; filename="captures.csv"',
+            'Cache-Control': 'no-store',
+            'X-Content-Type-Options': 'nosniff',
+            'X-Export-Limited': String(value.truncated),
+          })
+          .send(value.csv),
+      )
+      .catch(next),
   );
   router.get('/matching', (req: KeycloakRequest, res, next) =>
     matchingRequest(req, '', req.query)
@@ -512,9 +533,11 @@ export function createDomainRouter(service: AdminDomainService) {
 }
 export function createDomainPool() {
   const config = getDatasource();
-  return new Pool({
+  const pool = new Pool({
     connectionString: config.url,
     max: 5,
+    keepAlive: true,
+    keepAliveInitialDelayMillis: 10000,
     connectionTimeoutMillis: 7000,
     statement_timeout: 15000,
     ssl: process.env.PGSSLROOTCERT
@@ -524,4 +547,11 @@ export function createDomainPool() {
         }
       : config.ssl,
   });
+  pool.on('error', () => {
+    // Do not log pg error/client objects; they may contain credentials.
+    console.error(
+      'Admin API: idle database connection lost; reconnecting on demand',
+    );
+  });
+  return pool;
 }
