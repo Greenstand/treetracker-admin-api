@@ -59,3 +59,13 @@ node dev/fixtures/annual-matching-sessions.cjs --apply  # explicit dev commit
 ```
 
 Duplicate application is refused using deterministic project IDs and an advisory batch lock. A development reset requires reapplying the prerequisite coherent-session fixtures before this command. Removal requires dependency checks for later user-created matches/contracts/etc.; never delete all captures or all growers belonging to an organization as a fixture cleanup.
+
+## Nearby nonmatching examples — 10 December 2026
+
+`matching-distractors.cjs` exports `seed(pool, imageUrls, apply = false)`. Supply at least two inspected HTTPS photo URLs externally and the normal dev pool. Rehearse with `apply=false`; only `true` commits. It refuses other database/server identities and an existing batch.
+
+For each still-unmatched annual revisit in 00ESEA/FCC, it adds a separate baseline capture and tree **4.2–4.8 metres away**, within the existing six-metre/30-day matching rules. Existing baseline sessions are cloned into dedicated distractor sessions with the same fictional grower/project and original 2025 timing. Original captures, trees, allocations and sessions are unchanged. Images must differ from the corresponding revisit URL; the first two selected source photos were inspected and depict different seedlings/ground cover from the annual template photo. Reused photos are illustrative, not actual evidence from the synthetic locations.
+
+Every new record carries batch `synthetic-matching-distractors-20261210-v1`; capture attributes include `expected_match=false` and the target capture ID. Synthetic approval audit and session hulls are recorded. No matching decisions, financial records, token issuance or publishable events are generated. The candidate screen deliberately does not reveal the fixture answer in its photo comparison.
+
+The initial annual fixture's “exactly one candidate” assertion describes the dataset **before** distractors or user decisions. These additional records intentionally invalidate that count. Eligibility and distance are rechecked before commit; existing user matches are excluded from seeding.
