@@ -1,87 +1,69 @@
-# Docker quick start — development demo
+# Run the admin panel locally with Docker
 
-This runs the admin panel, API, contracts, payments and capture matching as five containers. It connects to the **shared Greenstand dev database and dev Keycloak**. It does not create a local database.
+Runs the frontend, API, contracts, payments and capture matching on your computer. **It uses the shared Greenstand dev database and dev Keycloak**, not a bundled local database. Get the current dev connection details and CA certificate from a maintainer.
 
-Online demo: https://treetracker-admin-panel.esealtd.com
+## 1. Set up
 
-## First-time setup
-
-You need Docker with Compose, Git, Python 3, dev database credentials and its CA certificate. On the Plesk server, run Docker commands as root. On a developer machine, use your normal Docker-enabled terminal.
+Install Docker Desktop (or Docker Engine with Compose), Git and Python 3. Start Docker, then:
 
 ```bash
 git clone --branch feat/domain-admin-views --single-branch \
   https://github.com/SebastianGaertnersAI/treetracker-admin-api.git
 cd treetracker-admin-api/dev/designer-demo
 
-cp .env.example .env
+cp .env.local.example .env
 mkdir -p secrets
 chmod 700 secrets
 install -m 600 runtime-secrets.example secrets/runtime.env
 chmod 600 .env
 ```
 
-Before starting:
+The `dev/designer-demo` folder name is historical; it contains the Docker package used here.
 
-- Edit `.env`: set the website address (`PUBLIC_ORIGIN`), dev database hostname, Keycloak client and release tag. For local Docker testing, use `http://127.0.0.1:18082` as the website address.
-- Edit `secrets/runtime.env`: add the dev database connection and any required Keycloak directory / Stripe **sandbox** credentials. URL-encode special characters in the database password; do not add `sslmode` URL parameters, because the mounted CA handles TLS verification.
-- Put the database CA certificate in `secrets/postgres-ca.crt` and run `chmod 600 secrets/postgres-ca.crt`.
-- The Keycloak client must allow your website's redirect URL and origin. Use your authorized dev login.
+## 2. Add your configuration
 
-Then start:
+- **`.env`**: replace `EXPECTED_DATABASE_HOST` with the current dev database hostname. The example already uses `http://127.0.0.1:18082`.
+- **`secrets/runtime.env`**: enter the dev `DATABASE_URL`. URL-encode special characters in its password; omit SSL URL parameters, because the mounted CA handles TLS. Directory and Stripe sandbox credentials are optional; their features need those credentials. For local billing tests, also set `STRIPE_RETURN_URL=http://127.0.0.1:18082/account` in this file.
+- **`secrets/postgres-ca.crt`**: save the database CA certificate here and run `chmod 600 secrets/postgres-ca.crt`.
+- **Keycloak**: ask a maintainer to allow `http://127.0.0.1:18082/*` as a redirect URI and `http://127.0.0.1:18082` as a web origin for your dev client. Its ID must match `KEYCLOAK_CLIENT_ID` in `.env`. Sign in using your own authorized dev account.
+
+Secrets stay on your machine, outside the images, and must not be committed. No hosted domain, web server or Plesk configuration is needed.
+
+## 3. Start
 
 ```bash
 ./bin/deploy.sh
 ```
 
-Open **http://127.0.0.1:18082** locally. On Plesk, the domain's HTTPS proxy forwards to this same server-local port; use the online demo address, without `:18082`.
+Open **http://127.0.0.1:18082**.
 
-`DEMO_READ_ONLY=true` is the default. Set it to `false` in `.env` to enable deliberately authorized testing; saved changes affect the shared dev database.
+The default is read-only. To test saving changes, set `DEMO_READ_ONLY=false` in `.env` and run `./bin/deploy.sh` again. These changes affect the shared dev database.
 
-## Update an existing installation
+## 4. Update or develop
 
-Run these commands from the repository root **if you installed with Git**:
+To get the latest reviewed package, from the repository root:
 
 ```bash
 git pull --ff-only origin feat/domain-admin-views
 cd dev/designer-demo
-```
-
-If you installed by uploading/extracting an archive, replace its `dev/designer-demo` package with the updated version from this branch. Keep the existing `.env`, `secrets/`, `.cache/` and `sources/` folders. Do not run `git pull` in an archive-only installation.
-
-From `dev/designer-demo`:
-
-1. Set a fresh `RELEASE_TAG` in `.env`, for example `demo-20261210-matching-scores`.
-2. Keep the existing `COMPOSE_PROJECT_NAME` so the same project and payment-evidence volume are used.
-3. Run:
-
-```bash
 ./bin/deploy.sh
 ```
 
-The script fetches the exact service commits in `sources.lock.json`, builds images using Docker's cache, then replaces containers and checks their health. A GitHub push alone does not update the website. Code changes need an image rebuild; changing only runtime secrets needs container recreation.
+Service versions are pinned in `sources.lock.json`. The script downloads those exact commits, builds the images and starts healthy containers. Existing `.env`, secrets and payment uploads are retained. Docker reuses cached build steps.
 
-## Check or troubleshoot
+**This setup builds committed code; it has no hot reload.** To test your own changes, commit/push them to the relevant service branch, update that service's full commit SHA in `sources.lock.json`, then run `./bin/deploy.sh`. The fetch script replaces generated `sources/` folders; do not edit those copies. Changing runtime credentials requires recreating containers, not rebuilding code.
+
+## Useful commands
 
 Run from `dev/designer-demo`:
 
 ```bash
-docker compose ps
-curl --fail http://127.0.0.1:18082/health/live
-docker compose logs --tail=50 web api contracts payments matching
+docker compose ps                        # Status
+docker compose logs --tail=50           # Logs; keep private
+docker compose down                     # Stop; retain uploaded payment evidence
+./bin/deploy.sh                          # Build and start again
 ```
 
-After deployment, open the website, sign in, and check the intended organization and views. Container health alone does not confirm login or permissions. Keep logs private; remove credentials and personal data before sharing them.
+Keep the same `COMPOSE_PROJECT_NAME` to reuse payment evidence. Do not add `-v` to `down` unless you intend to delete the volumes. Database migrations and demo seeding are separate; ask a maintainer before applying schema changes. This is not a fully offline or isolated database environment.
 
-## Where things live
-
-| Item | Location |
-| --- | --- |
-| Public configuration | `dev/designer-demo/.env` |
-| Private credentials, outside images | `dev/designer-demo/secrets/runtime.env` |
-| Database CA | `dev/designer-demo/secrets/postgres-ca.crt` |
-| Exact service versions | `dev/designer-demo/sources.lock.json` |
-| Uploaded payment evidence | Docker volume `payment_evidence` under the Compose project |
-
-Never commit `.env` or private files in `secrets/`. Do not run `docker compose down -v` or delete the payment-evidence volume during updates. Deployment does not apply database migrations or recreate demo data; schema changes must be applied separately to the verified dev database before code that requires them.
-
-For service configuration, migration prerequisites and Plesk routing details, see the [full deployment guide](dev/designer-demo/README.md).
+See the [detailed Docker reference](dev/designer-demo/README.md) for service settings and migration prerequisites.

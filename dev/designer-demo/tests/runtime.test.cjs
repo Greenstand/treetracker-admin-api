@@ -123,8 +123,12 @@ test('runtime secrets cannot override routing and reject live Stripe or CA overr
     delete process.env.STRIPE_SECRET_KEY;
     writeFileSync(file, db.trim() + '?sslmode=no-verify\n');
     assert.throws(() => configure(file), /SSL query/);
-    writeFileSync(file, db+'MATCHING_DATABASE_URL=postgresql://user:placeholder@other.example/treetracker\n');
-    assert.throws(()=>configure(file),/Database host/);
+    writeFileSync(
+      file,
+      db +
+        'MATCHING_DATABASE_URL=postgresql://user:placeholder@other.example/treetracker\n',
+    );
+    assert.throws(() => configure(file), /Database host/);
     delete process.env.MATCHING_DATABASE_URL;
     writeFileSync(file, db);
     configure(file);
@@ -137,5 +141,30 @@ test('runtime secrets cannot override routing and reject live Stripe or CA overr
       if (!(key in snapshot)) delete process.env[key];
     Object.assign(process.env, snapshot);
     rmSync(folder, { recursive: true, force: true });
+  }
+});
+
+test('local development permits HTTP loopback but not remote or lookalike hosts', () => {
+  const config = {
+    KEYCLOAK_URL: 'https://dev-k8s.treetracker.org/keycloak',
+    KEYCLOAK_REALM: 'treetracker',
+    KEYCLOAK_CLIENT_ID: 'treetracker-admin-local',
+  };
+  for (const host of ['127.0.0.1', 'localhost', '[::1]']) {
+    assert.match(
+      frontendEnvironment({ ...config, PUBLIC_ORIGIN: `http://${host}:18082` }),
+      /REACT_APP_DOMAIN_API_ROOT=http:/,
+    );
+  }
+  for (const origin of [
+    'http://192.168.1.10:18082',
+    'http://localhost.example.com:18082',
+    'http://127.0.0.1:18082/',
+    'http://user:password@127.0.0.1:18082',
+    'ftp://localhost:18082',
+  ]) {
+    assert.throws(() =>
+      frontendEnvironment({ ...config, PUBLIC_ORIGIN: origin }),
+    );
   }
 });

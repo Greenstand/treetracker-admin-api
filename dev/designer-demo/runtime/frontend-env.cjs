@@ -1,9 +1,15 @@
 const { writeFileSync, readdirSync, unlinkSync } = require('node:fs');
 function frontendEnvironment(env) {
   const origin = new URL(env.PUBLIC_ORIGIN);
-  if (origin.origin !== env.PUBLIC_ORIGIN || origin.protocol !== 'https:')
+  const localHttp =
+    origin.protocol === 'http:' &&
+    ['localhost', '127.0.0.1', '[::1]'].includes(origin.hostname);
+  if (
+    origin.origin !== env.PUBLIC_ORIGIN ||
+    (origin.protocol !== 'https:' && !localHttp)
+  )
     throw new Error(
-      'PUBLIC_ORIGIN must be an HTTPS origin without a trailing slash',
+      'PUBLIC_ORIGIN must be an HTTPS origin or HTTP loopback origin without a trailing slash',
     );
   if (env.KEYCLOAK_URL !== 'https://dev-k8s.treetracker.org/keycloak')
     throw new Error('Only dev Keycloak is allowed');
