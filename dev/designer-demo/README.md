@@ -132,3 +132,10 @@ The capture directory now uses the authenticated NDM domain endpoints for filter
 ## Retired organization selectors — 9 December 2026
 
 This release defaults organization selection to active rows and provides platform-only inactive history in Organizations. The dev backfill recreated 265 deleted empty organization UUIDs without resetting synthetic captures; those records were rechecked and retained inactive with restored-row audit snapshots in Stakeholder. The retirement audit migration was rehearsed/applied only on verified dev. No automatic cleanup or importer/scheduler change runs during deployment. Source/source audit details are in Stakeholder PR #49. Refresh local browsers to clear cached organization options; hosted panels require this API/client rebuild to honor inactive selection filtering.
+
+
+## Matching proximity display — 10 December 2026
+
+The pinned client shows a ten-segment 1–10 proximity score on every candidate before selection, plus the selected score on the capture side. It uses distance within the six-metre candidate radius; it is explicitly not image similarity or match probability. Time/project remain eligibility rules. Selection never records a decision automatically. Use a new release tag such as `demo-20261210-matching-scores` and rebuild to expose it on the hosted site; local hot reload does not update Plesk.
+
+The separately applied shared-dev distractor fixture is documented in `../fixtures/README.md`. Deployment does not generate or reapply demo data.
