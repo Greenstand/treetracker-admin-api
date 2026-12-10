@@ -10,6 +10,10 @@ See [Wiki](https://github.com/Greenstand/treetracker-admin-api/wiki) for more in
 
 Please add any missing content to this readme.
 
+## Local development with Docker
+
+To run the panel on your own computer, follow the [local Docker guide](DOCKER.md). It covers setup, private credentials, rebuilding changes and stopping the containers.
+
 ## Development Environment Quick Start
 
 There are three main options for development in the Admin Panel:
