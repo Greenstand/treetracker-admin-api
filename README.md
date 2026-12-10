@@ -10,6 +10,10 @@ See [Wiki](https://github.com/Greenstand/treetracker-admin-api/wiki) for more in
 
 Please add any missing content to this readme.
 
+## Docker development demo
+
+For the Docker setup and online demo, see the [simple Docker guide](DOCKER.md). It covers first-time setup, updates, secrets and basic checks.
+
 ## Development Environment Quick Start
 
 There are three main options for development in the Admin Panel:

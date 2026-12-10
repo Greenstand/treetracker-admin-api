@@ -1,5 +1,7 @@
 # Treetracker designer demo on Plesk
 
+For the short setup and update instructions, start with the [Docker quick start](../../DOCKER.md). This page contains the detailed reference.
+
 This is a deployment package for the NDM admin-panel work, not a fork of its services. It builds five separate images from reviewed, pinned GitHub commits: React frontend, Admin Domain API, contract administration service, earnings/payment ledger owner, and manual Treetracker matching owner. It uses the **existing shared dev database and dev Keycloak**, with optional Stripe sandbox lookups. No production configuration or database is provisioned. It is **not yet a standalone seeded local-development environment**.
 
 The intended hostname is `treetracker-admin-panel.esealtd.com`. Plesk owns HTTPS. Only the frontend proxy is published, on host loopback port 18082 by default. The contract container shares the API's network namespace and listens on loopback; it retains its own process, credentials and JWT authorization. It has no publicly published port. This avoids weakening the API's requirement for HTTPS to non-loopback contract services.
