@@ -5,14 +5,6 @@ import { TreesController } from './trees.controller';
 import { Trees } from '../models';
 import { Role } from '../types/roles';
 
-jest.mock('../messaging/RabbitMQMessaging.js', () => ({
-  publishMessage: jest.fn(),
-}));
-
-jest.mock('../config.js', () => ({
-  config: { enableVerificationPublishing: false },
-}));
-
 const APPROVED_CAPTURE = {
   id: 3,
   approved: true,
@@ -36,13 +28,8 @@ function controllerWith(transaction: ReturnType<typeof transactionStub>) {
     },
     updateById: jest.fn().mockResolvedValue(undefined),
   };
-  const domainEventRepository = { create: jest.fn() };
-
   return {
-    controller: new TreesController(
-      treesRepository as never,
-      domainEventRepository as never,
-    ),
+    controller: new TreesController(treesRepository as never),
     treesRepository,
   };
 }
@@ -157,10 +144,7 @@ describe('TreesController', () => {
         countWithTagId: jest.fn().mockResolvedValue({ count: 7 }),
       };
       return {
-        controller: new TreesController(
-          treesRepository as never,
-          { create: jest.fn() } as never,
-        ),
+        controller: new TreesController(treesRepository as never),
         treesRepository,
       };
     }
