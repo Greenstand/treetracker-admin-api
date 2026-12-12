@@ -1,9 +1,7 @@
 patchesStrategicMerge:
-- patch-enable-verify-publishing.yaml
 - treetracker-admin-api-mapping.yaml
 - database-connection-sealed-secret.yaml
 - treetracker-admin-api-jwt-sealed-secret.yaml
-- treetracker-dev-rabbitmq-sealedsecret.yaml
 images:
 - name: greenstand/treetracker-admin-api
   newTag: 2.26.3
